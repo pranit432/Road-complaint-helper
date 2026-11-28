@@ -1,0 +1,274 @@
+"use client";
+
+// Connects the conversation flow to speech, the screen and the API.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createSession } from "../lib/flow.js";
+import { PAGE } from "../lib/strings.js";
+import { cancelSpeech, canListen, canSpeak, listen, loadVoices, speak } from "../lib/speech.js";
+import { clearDraft, loadDraft, saveDraft } from "../lib/storage.js";
+
+const MIC_ERRORS = {
+  "not-allowed": {
+    en: "The microphone is blocked. Allow it from the icon next to the address bar, then tap to speak. You can also type.",
+    hi: "माइक बंद है। एड्रेस बार के पास वाले आइकन से अनुमति दें, फिर बोलने के लिए टैप करें। आप टाइप भी कर सकते हैं।",
+  },
+  "audio-capture": { en: "No microphone was found. You can type instead.", hi: "माइक नहीं मिला। आप टाइप कर सकते हैं।" },
+  network: { en: "Speech recognition needs internet. Try again, or type.", hi: "आवाज़ पहचानने के लिए इंटरनेट चाहिए। फिर कोशिश करें या टाइप करें।" },
+  unsupported: { en: "Please open this in Chrome. You can still type.", hi: "कृपया इसे Chrome में खोलें। आप टाइप भी कर सकते हैं।" },
+  other: { en: "Tap to speak.", hi: "बोलने के लिए टैप करें।" },
+};
+
+const LANGUAGE_KEY = "rch_lang";
+
+function rememberLanguage(code) {
+  try {
+    localStorage.setItem(LANGUAGE_KEY, code);
+  } catch {
+    // Without storage the choice lasts until the page is closed.
+  }
+}
+
+async function api(path, { method = "GET", body } = {}) {
+  const response = await fetch(path, {
+    method,
+    headers: body ? { "content-type": "application/json" } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(15000),
+  });
+  return { status: response.status, data: await response.json() };
+}
+
+function expect(result, ...allowed) {
+  if (!allowed.includes(result.status)) throw new Error(`Request failed: ${result.status}`);
+  return result.data;
+}
+
+export function useVoiceIO() {
+  const [lang, setLang] = useState("en");
+  const [view, setView] = useState(null); // the current question, or null on the home screen
+  const [busy, setBusy] = useState(false);
+  const [phase, setPhase] = useState("idle"); // speaking | listening | idle
+  const [transcript, setTranscript] = useState("");
+  const [micError, setMicError] = useState("");
+  const [message, setMessage] = useState("");
+  const [toast, setToast] = useState(false);
+  const [ai, setAi] = useState({ enabled: false, forced: false, last: null });
+  const [support, setSupport] = useState({ listen: true, hindiVoice: true });
+
+  const aiRef = useRef(ai);
+  const turnRef = useRef(null);
+  const sessionRef = useRef(null);
+  const busyRef = useRef(false);
+  const langRef = useRef(lang);
+  aiRef.current = ai;
+  langRef.current = lang;
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(LANGUAGE_KEY) === "hi") setLang("hi");
+    } catch {
+      // Storage is blocked; stay with English.
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    const forced = new URLSearchParams(window.location.search).get("mode") === "rules";
+    api("/api/config")
+      .then(({ data }) => setAi((current) => ({ ...current, enabled: Boolean(data.aiEnabled), forced })))
+      .catch(() => setAi((current) => ({ ...current, forced })));
+    loadVoices().then((voices) => {
+      setSupport({ listen: canListen(), hindiVoice: canSpeak() && voices.some((v) => v.lang.startsWith("hi")) });
+    });
+    return cancelSpeech;
+  }, []);
+
+  const stopListening = () => {
+    turnRef.current?.stopMic?.();
+    if (turnRef.current) turnRef.current.stopMic = null;
+  };
+
+  // Ends the current turn with a spoken, typed or tapped answer.
+  const answer = useCallback((value) => {
+    const turn = turnRef.current;
+    if (!turn) return;
+    stopListening();
+    cancelSpeech();
+    turnRef.current = null;
+    setPhase("idle");
+    turn.resolve(value);
+  }, []);
+
+  const startMic = useCallback(() => {
+    const turn = turnRef.current;
+    if (!turn || turn.options.pin || turn.options.paused) return;
+    stopListening();
+    cancelSpeech();
+    setMicError("");
+    setTranscript("");
+    turn.stopMic = listen(turn.options.listenLang ?? turn.options.lang, {
+      onStart: () => setPhase("listening"),
+      onInterim: setTranscript,
+      onResult: (result) => {
+        if (turnRef.current !== turn) return;
+        setPhase("idle");
+        if (result.type === "error") {
+          const text = MIC_ERRORS[result.error] ?? MIC_ERRORS.other;
+          setMicError(text[turn.options.lang]);
+          return;
+        }
+        // Phone numbers stay on screen only until the next step.
+        if (result.type === "text") setTranscript(turn.options.private ? "" : result.text);
+        answer(result);
+      },
+    });
+  }, [answer]);
+
+  const stopForTyping = useCallback(() => {
+    stopListening();
+    cancelSpeech();
+    setPhase("idle");
+  }, []);
+
+  const buildIO = useCallback(() => {
+    // Shows a question, speaks it, then opens the microphone only after speaking ends.
+    const turn = (prompt, options) =>
+      new Promise((resolve) => {
+        const current = { resolve, options, stopMic: null };
+        turnRef.current = current;
+        setView({ prompt, options, id: Math.random() });
+        setMicError("");
+        setPhase("speaking");
+        speak(prompt, options.lang).then(() => {
+          if (turnRef.current !== current) return;
+          setPhase("idle");
+          if (!canListen() && !options.pin && !options.paused) setMicError(MIC_ERRORS.unsupported[options.lang]);
+          else if (!current.stopMic && !current.typing) startMic();
+        });
+      });
+
+    return {
+      get aiConfigured() {
+        return aiRef.current.enabled && !aiRef.current.forced;
+      },
+      turn,
+      pause: (text, language) => turn(text, { lang: language, paused: true }),
+      say: async (text, language) => {
+        setMessage(text);
+        setView({ prompt: text, options: { lang: language, info: true }, id: Math.random() });
+        await speak(text, language);
+      },
+      onLanguage: (code) => {
+        langRef.current = code;
+        setLang(code);
+        rememberLanguage(code);
+      },
+      saveDraft,
+      clearDraft,
+      onDraft: saveDraft,
+      extract: async (input) => {
+        const data = expect(await api("/api/extract", { method: "POST", body: { ...input, forceRules: aiRef.current.forced } }), 200);
+        setAi((current) => ({ ...current, last: data.mode }));
+        if (data.mode === "rules-fallback") {
+          setToast(true);
+          setTimeout(() => setToast(false), 6000);
+        }
+        return data;
+      },
+      location: () =>
+        new Promise((resolve) => {
+          if (!navigator.geolocation) return resolve(null);
+          navigator.geolocation.getCurrentPosition(
+            ({ coords }) => resolve(`https://maps.google.com/?q=${coords.latitude.toFixed(5)},${coords.longitude.toFixed(5)}`),
+            () => resolve(null),
+            { timeout: 10000 },
+          );
+        }),
+      me: async () => expect(await api("/api/auth"), 200).user,
+      auth: async (phone, pin) => (await api("/api/auth", { method: "POST", body: { phone, pin } })).data,
+      save: async (draft) => {
+        const data = expect(await api("/api/complaints", { method: "POST", body: draft }), 201, 401, 429);
+        return data;
+      },
+      list: async () => expect(await api("/api/complaints"), 200).complaints,
+      remove: async () => expect(await api("/api/complaints", { method: "DELETE" }), 200),
+      lookup: async (number) => {
+        const result = await api(`/api/complaints/${number}`);
+        return result.status === 404 ? null : expect(result, 200);
+      },
+      setStatus: async (number, action) => expect(await api(`/api/complaints/${number}`, { method: "PATCH", body: { action } }), 200),
+      // Returns false when the browser blocks the new tab, for example after a spoken request.
+      openWhatsApp: (letter) => {
+        const tab = window.open(`https://wa.me/?text=${encodeURIComponent(letter)}`, "_blank");
+        if (!tab) return false;
+        tab.opener = null;
+        return true;
+      },
+      copy: async (letter) => {
+        try {
+          await navigator.clipboard.writeText(letter);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    };
+  }, [startMic]);
+
+  // Runs one task: "report", "status", "delete", or null to ask by voice first.
+  const run = useCallback(
+    async (intent) => {
+      if (busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      setMessage("");
+      sessionRef.current ??= createSession(buildIO(), langRef.current);
+      const session = sessionRef.current;
+      session.lang = langRef.current;
+      try {
+        const task = intent ?? (await session.homeIntent());
+        if (task === "report") await session.report(loadDraft());
+        else if (task === "status") await session.status();
+        else if (task === "delete") await session.remove();
+      } catch (error) {
+        if (error?.constructor?.name !== "Cancelled") console.error(error);
+      } finally {
+        turnRef.current = null;
+        busyRef.current = false;
+        setBusy(false);
+        setView(null);
+        setPhase("idle");
+        setTranscript("");
+        setMicError("");
+      }
+    },
+    [buildIO],
+  );
+
+  // The on-screen language switch. A question being asked is repeated in the new language.
+  const chooseLanguage = useCallback(
+    (code) => {
+      if (code === langRef.current) return;
+      langRef.current = code;
+      setLang(code);
+      rememberLanguage(code);
+      setMessage("");
+      if (sessionRef.current) sessionRef.current.lang = code;
+      answer({ type: "switch", lang: code });
+    },
+    [answer],
+  );
+
+  const markTyping = useCallback(() => {
+    if (turnRef.current) turnRef.current.typing = true;
+    stopForTyping();
+  }, [stopForTyping]);
+
+  const toastText = toast ? PAGE.toastFallback[lang] : "";
+
+  return { lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, startMic, markTyping };
+}

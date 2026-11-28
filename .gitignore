@@ -1,0 +1,10 @@
+.env
+.env.local
+.env.*.local
+node_modules/
+.next/
+data/
+*.db
+*.db-shm
+*.db-wal
+next-env.d.ts
