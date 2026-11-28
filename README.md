@@ -36,6 +36,54 @@ Run the tests with `npm test`.
 
 Add `?mode=rules` to the address to force built-in extraction, even when a key is set.
 
+## Project structure
+
+```
+road-complaint-helper/
+├── app/                      Next.js App Router: pages, styles and API routes
+│   ├── layout.js             Root layout. Loads Noto Sans and Noto Sans Devanagari with next/font (self-hosted)
+│   ├── page.js               Home screen: AI chip, language switch, action buttons, mic. Shows VoiceTurn during a task
+│   ├── globals.css           Design tokens (colours, fluid sizes), home, mic control and question-screen styles
+│   └── api/
+│       ├── auth/             Phone + PIN sign-in, session and sign-out
+│       ├── complaints/       Save, list and delete (hide) the signed-in user's complaints
+│       │   └── [number]/     Look up one complaint by number; update its status
+│       ├── config/           Tells the browser whether an AI key is set
+│       └── extract/          Pulls details out of a description (Gemini, with built-in rules as backup)
+├── components/               Browser-side UI (presentation) and the speech/data glue
+│   ├── Mic.js                Mic control. Takes `state`: idle | speaking | listening | processing | error
+│   ├── VoiceTurn.js          One question on screen: prompt, mic, transcript, typed input, choices, review, saved letter
+│   └── useVoiceIO.js         Hook that connects the conversation flow to speech, the screen and the API
+├── lib/                      App logic. No UI
+│   ├── flow.js               The conversation: report, status check and delete
+│   ├── speech.js             Browser speaking and listening (Web Speech API)
+│   ├── strings.js            Every line the app shows or speaks, in English and Hindi
+│   ├── parse.js              Turns speech or typed text into answers: yes/no, commands, phone, language
+│   ├── issues.js             Issue types, keywords and the fixed safety warnings
+│   ├── extract-local.js      Built-in rule-based extraction of duration, landmark, place and city
+│   ├── gemini.js             Optional AI extraction. It only fills fields
+│   ├── letter.js             The complaint letter template
+│   ├── complaints.js         Saving, listing and status rules
+│   ├── auth.js               Phone + PIN accounts, hashing, lockouts, session tokens
+│   ├── db.js                 SQLite database; creates tables on first use
+│   ├── ratelimit.js          In-memory request limits
+│   ├── storage.js            Unfinished draft, kept in this browser only
+│   └── http.js               Helpers shared by the API routes
+├── tests/                    `npm test`: flow, language and server tests
+├── todo_design/              Claude Design export used as the UI reference. Not part of the app
+├── Dockerfile, docker-compose.yml, .env.example, next.config.js
+└── package.json
+```
+
+### What each component takes
+
+| Component | Props | Notes |
+|---|---|---|
+| `Mic` | `state` (`idle`, `speaking`, `listening`, `processing`, `error`), `lang` (`hi`, `en` or `both`), `dark` (bool), `onTap` (function), `label` (optional text) | Only renders `state`. It never starts or stops speech. Animations stop under `prefers-reduced-motion`. |
+| `VoiceTurn` | `io` (the object returned by `useVoiceIO`) | Reads `view`, `phase`, `transcript`, `micError`, `answer`, `startMic` and `markTyping`. Maps `phase` and `micError` to a `Mic` state. |
+| `useVoiceIO()` | none | Returns `lang`, `chooseLanguage`, `view`, `busy`, `phase`, `transcript`, `micError`, `message`, `ai`, `support`, `toastText`, `run`, `answer`, `startMic`, `markTyping`. |
+| `Home` (`app/page.js`) | none | Calls `useVoiceIO()`. Shows `VoiceTurn` while a task is running. |
+
 ## Environment variables
 
 All are optional. See `.env.example`.
