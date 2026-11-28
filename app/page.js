@@ -1,6 +1,7 @@
 "use client";
 
 import Mic from "../components/Mic.js";
+import SettingsSheet from "../components/SettingsSheet.js";
 import VoiceTurn from "../components/VoiceTurn.js";
 import { useVoiceIO } from "../components/useVoiceIO.js";
 import { PAGE } from "../lib/strings.js";
@@ -31,12 +32,15 @@ export default function Home() {
     <main lang={io.lang}>
       <div className="top">
         <p className={`chip ${colour}`}><span aria-hidden="true" />{text(chip)}</p>
+        <div className="top-end">
+        {!io.busy && <SettingsSheet lang={io.lang} />}
         <div className="languages" role="group" aria-label={text("languageLabel")}>
           {LANGUAGES.map(([code, name]) => (
             <button type="button" key={code} lang={code} aria-pressed={io.lang === code} onClick={() => io.chooseLanguage(code)}>
               {name}
             </button>
           ))}
+        </div>
         </div>
       </div>
 
