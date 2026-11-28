@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import HelpSheet from "./HelpSheet.js";
 import Mic from "./Mic.js";
+import PhotoPicker from "./PhotoPicker.js";
 import { TURN as TEXT, UI } from "../lib/strings.js";
 
 function TypedInput({ options, onSubmit, label, onType }) {
@@ -106,6 +107,8 @@ export default function VoiceTurn({ io }) {
           ))}
         </ul>
       )}
+
+      {review && <PhotoPicker io={io} />}
 
       {!options.info && !options.paused && !options.pin && (
         <div className="mic-area">
