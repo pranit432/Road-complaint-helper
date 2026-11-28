@@ -3,6 +3,7 @@
 // One question on screen: text, live transcript, buttons and a typed backup.
 
 import { useState } from "react";
+import Mic from "./Mic.js";
 
 const TEXT = {
   listening: { en: "Listening…", hi: "सुन रहे हैं…" },
@@ -56,6 +57,7 @@ export default function VoiceTurn({ io }) {
   const { prompt, options, id } = view;
   const lang = options.lang;
   const typing = typingFor === id;
+  const micState = micError ? "error" : phase === "listening" ? "listening" : phase === "speaking" ? "speaking" : "idle";
 
   const choose = (choice) => {
     // The action runs inside the tap, so the browser allows new tabs and copying.
@@ -95,14 +97,9 @@ export default function VoiceTurn({ io }) {
 
       {!options.info && !options.paused && !options.pin && (
         <div className="mic-area">
-          <p className={`indicator ${phase}`} role="status">
-            {phase === "listening" ? `🎙️ ${TEXT.listening[lang]}` : phase === "speaking" ? `🔊 ${TEXT.speaking[lang]}` : ""}
-          </p>
+          <Mic state={micState} lang={lang} onTap={phase === "listening" ? undefined : startMic} />
           {transcript && <p className="transcript">“{transcript}”</p>}
           {micError && <p className="mic-error">{micError}</p>}
-          {phase !== "listening" && !typing && (
-            <button type="button" className="tap" onClick={startMic}>🎤 {TEXT.tap[lang]}</button>
-          )}
         </div>
       )}
 

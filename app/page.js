@@ -1,10 +1,17 @@
 "use client";
 
+import Mic from "../components/Mic.js";
 import VoiceTurn from "../components/VoiceTurn.js";
 import { useVoiceIO } from "../components/useVoiceIO.js";
 import { PAGE } from "../lib/strings.js";
 
 // Each language is named in its own script, so people can find theirs.
+const ACTIONS = [
+  { intent: "report", key: "report", icon: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 8v8 M8 12h8" },
+  { intent: "status", key: "check", icon: "M9 3h6v3H9z M7 4.5H5V21h14V4.5h-2 M9 13l2 2 4-4" },
+  { intent: "delete", key: "remove", icon: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5" },
+];
+
 const LANGUAGES = [["en", "English"], ["hi", "हिंदी"]];
 
 function modeChip({ enabled, forced, last }) {
@@ -22,19 +29,16 @@ export default function Home() {
 
   return (
     <main lang={io.lang}>
-      <div className="languages" role="group" aria-label={text("languageLabel")}>
-        {LANGUAGES.map(([code, name]) => (
-          <button type="button" key={code} lang={code} aria-pressed={io.lang === code} onClick={() => io.chooseLanguage(code)}>
-            {name}
-          </button>
-        ))}
-      </div>
-
-      <header>
-        <h1>{text("title")}</h1>
-        <p className="subtitle">{text("subtitle")}</p>
+      <div className="top">
         <p className={`chip ${colour}`}><span aria-hidden="true" />{text(chip)}</p>
-      </header>
+        <div className="languages" role="group" aria-label={text("languageLabel")}>
+          {LANGUAGES.map(([code, name]) => (
+            <button type="button" key={code} lang={code} aria-pressed={io.lang === code} onClick={() => io.chooseLanguage(code)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      </div>
 
       {!io.support.listen && <p className="banner">{text("needChrome")}</p>}
       {io.lang === "hi" && !io.support.hindiVoice && <p className="banner">{text("noHindiVoice")}</p>}
@@ -42,19 +46,29 @@ export default function Home() {
       {io.busy && io.view ? (
         <VoiceTurn io={io} />
       ) : io.busy ? (
-        <p className="indicator" role="status">…</p>
+        <div className="home-spacer"><Mic state="processing" lang={io.lang} /></div>
       ) : (
         <section className="home">
-          {io.message && <p className="last-message">{io.message}</p>}
-          <button type="button" className="mic-start" onClick={() => io.run(null)}>
-            <span aria-hidden="true">🎤</span>
-            {text("tapAndSpeak")}
-          </button>
-          <div className="home-actions">
-            <button type="button" onClick={() => io.run("report")}>{text("report")}</button>
-            <button type="button" onClick={() => io.run("status")}>{text("check")}</button>
-            <button type="button" onClick={() => io.run("delete")}>{text("remove")}</button>
+          <div className="hero">
+            <h1 lang="hi">{PAGE.title.hi}</h1>
+            <p className="en" lang="en">{PAGE.title.en}</p>
+            <p className="muted" lang="hi">{PAGE.subtitle.hi}</p>
+            <p className="muted" lang="en">{PAGE.subtitle.en}</p>
           </div>
+          {io.message && <p className="last-message">{io.message}</p>}
+          <div className="home-actions">
+            {ACTIONS.map(({ intent, key, icon }) => (
+              <button type="button" className="action" key={intent} onClick={() => io.run(intent)}>
+                <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
+                <span>
+                  <span lang="hi">{PAGE[key].hi}</span>
+                  <span className="sub" lang="en">{PAGE[key].en}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="home-spacer" />
+          <Mic state="idle" lang="both" onTap={() => io.run(null)} />
         </section>
       )}
 
