@@ -4,17 +4,10 @@
 // Voices are shown only as "Female" or "Male". The real voice name stays internal.
 
 import { useEffect, useId, useState } from "react";
+import { SETTINGS as TEXT } from "../lib/strings.js";
 import { countVoices, getSavedVoice, listVoices, saveVoice, speakTest } from "../lib/speech.js";
 
-const TEXT = {
-  hear: { en: "Hear it", hi: "सुनें" },
-  sample: { en: "Hello. This is how I will speak.", hi: "नमस्ते। मैं ऐसे बोलूँगा।" },
-  noHindi: {
-    en: "No Hindi voice on this device. Text stays on screen.",
-    hi: "इस डिवाइस पर हिंदी आवाज़ नहीं है। सवाल स्क्रीन पर लिखे रहेंगे।",
-  },
-};
-const GENDER = { Female: { en: "Female", hi: "महिला" }, Male: { en: "Male", hi: "पुरुष" } };
+const GENDER = { Female: TEXT.female, Male: TEXT.male };
 
 // "Female" is checked first because "Female" contains "male". No gender in the name counts as Female.
 const genderOf = (name) => (/female/i.test(name) ? "Female" : /male/i.test(name) ? "Male" : "Female");
@@ -64,7 +57,7 @@ export default function VoicePicker({ code, label, uiLang }) {
 
   // No Google voice here: no picker. pickVoice still chooses the best voice automatically.
   if (options.length === 0) {
-    return code === "hi" && noVoiceAtAll ? <p className="voice-picker muted">{TEXT.noHindi[uiLang]}</p> : null;
+    return code === "hi" && noVoiceAtAll ? <p className="voice-picker muted">{TEXT.noHindiVoice[uiLang]}</p> : null;
   }
 
   return (

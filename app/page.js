@@ -54,25 +54,20 @@ export default function Home() {
       ) : (
         <section className="home">
           <div className="hero">
-            <h1 lang="hi">{PAGE.title.hi}</h1>
-            <p className="en" lang="en">{PAGE.title.en}</p>
-            <p className="muted" lang="hi">{PAGE.subtitle.hi}</p>
-            <p className="muted" lang="en">{PAGE.subtitle.en}</p>
+            <h1>{text("title")}</h1>
+            <p className="muted">{text("subtitle")}</p>
           </div>
           {io.message && <p className="last-message">{io.message}</p>}
           <div className="home-actions">
             {ACTIONS.map(({ intent, key, icon }) => (
               <button type="button" className="action" key={intent} onClick={() => io.run(intent)}>
                 <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
-                <span>
-                  <span lang="hi">{PAGE[key].hi}</span>
-                  <span className="sub" lang="en">{PAGE[key].en}</span>
-                </span>
+                <span>{text(key)}</span>
               </button>
             ))}
           </div>
           <div className="home-spacer" />
-          <Mic state="idle" lang="both" onTap={() => io.run(null)} />
+          <Mic state="idle" lang={io.lang} onTap={() => io.run(null)} />
         </section>
       )}
 

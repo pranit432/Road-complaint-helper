@@ -5,14 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import VoicePicker from "./VoicePicker.js";
 import { cancelSpeech } from "../lib/speech.js";
-
-const TEXT = {
-  open: { en: "Settings", hi: "सेटिंग" },
-  close: { en: "Close", hi: "बंद करें" },
-  title: { en: "Voice settings", hi: "आवाज़ की सेटिंग" },
-  hindi: { en: "Hindi voice", hi: "हिंदी आवाज़" },
-  english: { en: "English voice", hi: "अंग्रेज़ी आवाज़" },
-};
+import { SETTINGS as TEXT } from "../lib/strings.js";
 
 export default function SettingsSheet({ lang }) {
   const [open, setOpen] = useState(false);
@@ -48,8 +41,8 @@ export default function SettingsSheet({ lang }) {
               <h2 id="settings-title">{TEXT.title[lang]}</h2>
               <button type="button" ref={closeRef} onClick={close}>{TEXT.close[lang]}</button>
             </div>
-            <VoicePicker code="hi" uiLang={lang} label={TEXT.hindi[lang]} />
-            <VoicePicker code="en" uiLang={lang} label={TEXT.english[lang]} />
+            <VoicePicker code="hi" uiLang={lang} label={TEXT.hindiVoice[lang]} />
+            <VoicePicker code="en" uiLang={lang} label={TEXT.englishVoice[lang]} />
           </div>
         </div>
       )}

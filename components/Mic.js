@@ -1,13 +1,7 @@
 // The mic control. It only renders `state`; speech logic lives in lib/speech.js.
 // state: idle | speaking | listening | processing | error
 
-const LABELS = {
-  idle: ["बोलने के लिए दबाएँ", "Tap and speak"],
-  speaking: ["सुनिए…", "Listen…"],
-  listening: ["सुन रहे हैं…", "Listening…"],
-  processing: ["समझ रहे हैं…", "Understanding…"],
-  error: ["आवाज़ नहीं आई — दबाकर बोलें", "No sound — tap to speak"],
-};
+import { MIC } from "../lib/strings.js";
 
 const MicIcon = () => (
   <svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -21,10 +15,9 @@ const SpeakerIcon = () => (
   </svg>
 );
 
-export default function Mic({ state = "idle", lang = "both", dark = false, onTap, label }) {
-  const pair = LABELS[state] ?? LABELS.idle;
-  const main = lang === "en" ? pair[1] : pair[0];
-  const second = lang === "both" ? pair[1] : "";
+// `lang` is the language the screen is in ("en" or "hi"). Only that language is shown.
+export default function Mic({ state = "idle", lang = "en", dark = false, onTap, label }) {
+  const text = (MIC[state] ?? MIC.idle)[lang];
 
   return (
     <div className={`mic mic-${state}${dark ? " mic-dark" : ""}`}>
@@ -34,7 +27,7 @@ export default function Mic({ state = "idle", lang = "both", dark = false, onTap
         {state === "processing" && <><span className="mic-track" aria-hidden="true" /><span className="mic-arc rch-anim" aria-hidden="true" /></>}
         {state === "error" && <span className="mic-warn" aria-hidden="true" />}
         <span className={state === "error" ? "mic-shake rch-anim" : "mic-shake"}>
-          <button type="button" className="mic-button" aria-label={`${pair[0]} — ${pair[1]}`} onClick={onTap}>
+          <button type="button" className="mic-button" aria-label={text} onClick={onTap}>
             {state === "listening" ? (
               <span className="mic-bars" aria-hidden="true">
                 {[0, 1, 2, 3, 4].map((i) => <span key={i} className="mic-bar rch-anim" />)}
@@ -43,8 +36,7 @@ export default function Mic({ state = "idle", lang = "both", dark = false, onTap
           </button>
         </span>
       </div>
-      <span className="mic-label" role="status" aria-live="polite">{label ?? main}</span>
-      {second && !label && <span className="mic-label2">{second}</span>}
+      <span className="mic-label" role="status" aria-live="polite">{label ?? text}</span>
     </div>
   );
 }

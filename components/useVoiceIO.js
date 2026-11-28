@@ -4,20 +4,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createSession } from "../lib/flow.js";
-import { PAGE } from "../lib/strings.js";
+import { MIC_ERRORS, PAGE } from "../lib/strings.js";
 import { cancelSpeech, canListen, canSpeak, listen, loadVoices, speak } from "../lib/speech.js";
 import { clearDraft, loadDraft, saveDraft } from "../lib/storage.js";
-
-const MIC_ERRORS = {
-  "not-allowed": {
-    en: "The microphone is blocked. Allow it from the icon next to the address bar, then tap to speak. You can also type.",
-    hi: "माइक बंद है। एड्रेस बार के पास वाले आइकन से अनुमति दें, फिर बोलने के लिए टैप करें। आप टाइप भी कर सकते हैं।",
-  },
-  "audio-capture": { en: "No microphone was found. You can type instead.", hi: "माइक नहीं मिला। आप टाइप कर सकते हैं।" },
-  network: { en: "Speech recognition needs internet. Try again, or type.", hi: "आवाज़ पहचानने के लिए इंटरनेट चाहिए। फिर कोशिश करें या टाइप करें।" },
-  unsupported: { en: "Please open this in Chrome. You can still type.", hi: "कृपया इसे Chrome में खोलें। आप टाइप भी कर सकते हैं।" },
-  other: { en: "Tap to speak.", hi: "बोलने के लिए टैप करें।" },
-};
 
 const LANGUAGE_KEY = "rch_lang";
 
@@ -74,6 +63,7 @@ export function useVoiceIO() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title = PAGE.title[lang];
   }, [lang]);
 
   useEffect(() => {

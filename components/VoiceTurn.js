@@ -4,19 +4,7 @@
 
 import { useState } from "react";
 import Mic from "./Mic.js";
-
-const TEXT = {
-  listening: { en: "Listening…", hi: "सुन रहे हैं…" },
-  speaking: { en: "Speaking…", hi: "बोल रहे हैं…" },
-  tap: { en: "Tap to speak", hi: "बोलने के लिए टैप करें" },
-  type: { en: "Type instead", hi: "टाइप करें" },
-  send: { en: "OK", hi: "ठीक" },
-  back: { en: "Back", hi: "पीछे" },
-  home: { en: "Home", hi: "होम" },
-  cancel: { en: "Cancel", hi: "रद्द करें" },
-  retry: { en: "Try again", hi: "फिर कोशिश करें" },
-  pin: { en: "4-digit PIN", hi: "4 अंकों का पिन" },
-};
+import { TURN as TEXT } from "../lib/strings.js";
 
 function TypedInput({ options, onSubmit, label }) {
   const [value, setValue] = useState("");
@@ -108,6 +96,10 @@ export default function VoiceTurn({ io }) {
           <Mic state={micState} lang={lang} onTap={phase === "listening" ? undefined : startMic} />
           {transcript && <p className="transcript">“{transcript}”</p>}
           {micError && <p className="mic-error">{micError}</p>}
+          <ul className="hints">
+            <li>{TEXT.hintRepeat[lang]}</li>
+            <li>{TEXT.hintCancel[lang]}</li>
+          </ul>
         </div>
       )}
 
