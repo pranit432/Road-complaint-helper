@@ -41,7 +41,7 @@ function TypedInput({ options, onSubmit, label }) {
 }
 
 export default function VoiceTurn({ io }) {
-  const { view, phase, transcript, micError, answer, leave, startMic, markTyping } = io;
+  const { view, phase, transcript, micError, answer, startMic, markTyping } = io;
   const [typingFor, setTypingFor] = useState(null);
   const { prompt, options, id } = view;
   const lang = options.lang;
@@ -58,9 +58,9 @@ export default function VoiceTurn({ io }) {
 
   return (
     <section className="turn">
-      {(options.canLeave || (!options.info && !options.paused)) && (
-        // Checking a complaint leaves at once. Elsewhere Home asks "are you sure?" like Cancel, so a stray tap loses nothing.
-        <button type="button" className="home-btn" onClick={() => (options.canLeave ? leave() : answer({ type: "cancel" }))}>
+      {!options.info && !options.paused && (
+        // Leaving a report asks "are you sure?" first, exactly like Cancel, so nothing is lost by a stray tap.
+        <button type="button" className="home-btn" onClick={() => answer({ type: "cancel" })}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10" /></svg>
           {TEXT.home[lang]}
         </button>
