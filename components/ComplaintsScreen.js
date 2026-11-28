@@ -5,7 +5,7 @@
 
 import { useState } from "react";
 import { getIssue } from "../lib/issues.js";
-import { LABELS, PAGE, TURN, UI, statusText, t, yesNoText } from "../lib/strings.js";
+import { LABELS, PAGE, SETTINGS, TURN, UI, statusText, t, yesNoText } from "../lib/strings.js";
 
 // Stored times are UTC; people see Indian time in the language they chose.
 export const formatDate = (stored, lang) =>
@@ -17,25 +17,35 @@ export function StatusPill({ status, lang }) {
 
 const FIELDS = ["problem", "city", "place", "landmark", "duration", "danger", "location_url"];
 
-function Row({ row, lang, open, onToggle, onShare, note }) {
+function Row({ row, lang, open, onToggle, onShare, onZoom, note }) {
   const type = getIssue(row.issue_type).name[lang];
   const value = (field) => (field === "danger" ? yesNoText(Boolean(row.danger), lang) : row[field]);
   return (
     <li className="complaint">
       <button type="button" className="complaint-head" aria-expanded={open} onClick={onToggle}>
-        <span className="complaint-number">{row.complaint_number}</span>
-        <span className="complaint-line">{type} · {row.place}</span>
-        <span className="complaint-meta">
-          <span>{formatDate(row.created_at, lang)}</span>
-          <StatusPill status={row.status} lang={lang} />
-        </span>
-        <span className="complaint-more">
-          {PAGE.details[lang]}
-          <svg aria-hidden="true" className={open ? "chevron open" : "chevron"} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+        {row.hasPhoto && (
+          <img className="thumb" src={`/api/complaints/${row.complaint_number}/photo?size=thumb`} alt={PAGE.photoAlt[lang]} loading="lazy" width="64" height="64" />
+        )}
+        <span className="complaint-text">
+          <span className="complaint-number">{row.complaint_number}</span>
+          <span className="complaint-line">{type} · {row.place}</span>
+          <span className="complaint-meta">
+            <span>{formatDate(row.created_at, lang)}</span>
+            <StatusPill status={row.status} lang={lang} />
+          </span>
+          <span className="complaint-more">
+            {PAGE.details[lang]}
+            <svg aria-hidden="true" className={open ? "chevron open" : "chevron"} width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9l6 6 6-6" /></svg>
+          </span>
         </span>
       </button>
       {open && (
         <div className="complaint-body">
+          {row.hasPhoto && (
+            <button type="button" className="photo-open" onClick={() => onZoom(row.complaint_number)}>
+              <img className="photo-large" src={`/api/complaints/${row.complaint_number}/photo`} alt={PAGE.photoAlt[lang]} loading="lazy" />
+            </button>
+          )}
           <dl>
             {FIELDS.filter((field) => value(field) !== null && value(field) !== "").map((field) => (
               <div key={field}>
@@ -60,6 +70,7 @@ function Row({ row, lang, open, onToggle, onShare, note }) {
 export default function ComplaintsScreen({ io }) {
   const { lang, complaints, loadComplaints, shareComplaint, setScreen, run } = io;
   const [openNumber, setOpenNumber] = useState(null);
+  const [zoomed, setZoomed] = useState(null); // complaint number whose full photo is open in the overlay
   const [note, setNote] = useState({ number: null, text: "" });
 
   const share = async (row, how) => {
@@ -107,10 +118,20 @@ export default function ComplaintsScreen({ io }) {
               open={openNumber === row.complaint_number}
               onToggle={() => setOpenNumber(openNumber === row.complaint_number ? null : row.complaint_number)}
               onShare={share}
+              onZoom={setZoomed}
               note={note.number === row.complaint_number ? note.text : ""}
             />
           ))}
         </ul>
+      )}
+      {zoomed && (
+        <div className="sheet-wrap" onKeyDown={(event) => event.key === "Escape" && setZoomed(null)}>
+          <div className="sheet-backdrop" onClick={() => setZoomed(null)} aria-hidden="true" />
+          <div className="sheet lightbox" role="dialog" aria-modal="true" aria-label={PAGE.photoAlt[lang]}>
+            <img src={`/api/complaints/${zoomed}/photo`} alt={PAGE.photoAlt[lang]} />
+            <button type="button" autoFocus onClick={() => setZoomed(null)}>{SETTINGS.close[lang]}</button>
+          </div>
+        </div>
       )}
     </section>
   );
