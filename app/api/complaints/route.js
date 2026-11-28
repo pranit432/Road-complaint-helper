@@ -1,5 +1,6 @@
 import { listComplaints, saveComplaint, softDeleteAll, validateComplaint } from "../../../lib/complaints.js";
 import { getDb } from "../../../lib/db.js";
+import { validatePhoto, validateThumb } from "../../../lib/photo.js";
 import { currentUser, json, readJson } from "../../../lib/http.js";
 
 export const dynamic = "force-dynamic";
@@ -13,9 +14,24 @@ export async function GET() {
 export async function POST(request) {
   const user = await currentUser();
   if (!user) return json({ ok: false, reason: "auth" }, 401);
-  const data = validateComplaint(await readJson(request));
+  // Room for one photo of up to 1 MB as base64. A bigger one gets a specific "too big" reason from validatePhoto.
+  const body = await readJson(request, 4_000_000);
+  const data = validateComplaint(body);
   if (!data) return json({ ok: false, reason: "invalid" }, 400);
-  const number = saveComplaint(getDb(), user.id, data);
+  let photo = null;
+  let thumb = null;
+  if (body.photo !== undefined && body.photo !== null) {
+    // A photo always comes with its thumbnail. Both must be valid, or the request is rejected.
+    const checked = validatePhoto(body.photo);
+    if (!checked.ok) return json({ ok: false, reason: checked.reason }, 400);
+    const checkedThumb = validateThumb(body.photoThumb);
+    if (!checkedThumb.ok) return json({ ok: false, reason: checkedThumb.reason }, 400);
+    photo = checked.bytes;
+    thumb = checkedThumb.bytes;
+  } else if (body.photoThumb !== undefined && body.photoThumb !== null) {
+    return json({ ok: false, reason: "photo_empty" }, 400);
+  }
+  const number = saveComplaint(getDb(), user.id, data, photo, thumb);
   return number ? json({ ok: true, number }, 201) : json({ ok: false, reason: "limit" }, 429);
 }
 

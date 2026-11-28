@@ -2,18 +2,24 @@
 
 // One question on screen: text, live transcript, buttons and a typed backup.
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import HelpSheet from "./HelpSheet.js";
 import Mic from "./Mic.js";
-import { TURN as TEXT } from "../lib/strings.js";
+import PhotoPicker from "./PhotoPicker.js";
+import { TURN as TEXT, UI } from "../lib/strings.js";
 
-function TypedInput({ options, onSubmit, label }) {
+function TypedInput({ options, onSubmit, label, onType }) {
   const [value, setValue] = useState("");
   const lang = options.lang;
   const shared = {
     value,
     autoFocus: true,
     "aria-label": label,
-    onChange: (event) => setValue(options.pin ? event.target.value.replace(/\D/g, "") : event.target.value),
+    onChange: (event) => {
+      const next = options.pin ? event.target.value.replace(/\D/g, "") : event.target.value;
+      setValue(next);
+      onType?.(next);
+    },
   };
   return (
     <form
@@ -22,6 +28,7 @@ function TypedInput({ options, onSubmit, label }) {
         event.preventDefault();
         if (value.trim()) onSubmit(value.trim());
         setValue("");
+        onType?.("");
       }}
     >
       {options.long ? (
@@ -43,6 +50,10 @@ function TypedInput({ options, onSubmit, label }) {
 export default function VoiceTurn({ io }) {
   const { view, phase, transcript, micError, answer, leave, startMic, markTyping } = io;
   const [typingFor, setTypingFor] = useState(null);
+  const [typed, setTyped] = useState("");
+  // The transcript still holds the last answer until the mic opens, so only count it once listening has started.
+  const [listened, setListened] = useState(false);
+  useEffect(() => { if (phase === "listening") setListened(true); }, [phase]);
   const { prompt, options, id } = view;
   const lang = options.lang;
   const typing = typingFor === id;
@@ -59,14 +70,20 @@ export default function VoiceTurn({ io }) {
   return (
     <section className="turn">
       {(options.canLeave || (!options.info && !options.paused)) && (
-        // Checking a complaint leaves at once. Elsewhere Home asks "are you sure?" like Cancel, so a stray tap loses nothing.
-        <button type="button" className="home-btn" onClick={() => (options.canLeave ? leave() : answer({ type: "cancel" }))}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10" /></svg>
-          {TEXT.home[lang]}
-        </button>
+        <div className="turn-top">
+          {/* Checking a complaint leaves at once. Elsewhere Home asks "are you sure?" like Cancel, so a stray tap loses nothing. */}
+          <button type="button" className="home-btn" onClick={() => (options.canLeave ? leave() : answer({ type: "cancel" }))}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10" /></svg>
+            {TEXT.home[lang]}
+          </button>
+          {!options.pin && !options.info && !options.paused && <HelpSheet lang={lang} />}
+        </div>
       )}
+
       {options.warning && <p className="warning-flag" aria-hidden="true">⚠️</p>}
       <h2 className="prompt" aria-live="polite">{options.heading || prompt}</h2>
+
+      {options.example && !(listened && transcript) && !typed && <p className="example">{TEXT.example[lang]}</p>}
 
       {options.show && <p className="big-number">{options.show}</p>}
 
@@ -84,28 +101,26 @@ export default function VoiceTurn({ io }) {
               <button type="button" onClick={() => answer({ type: "choice", value: `field:${row.field}` })}>
                 <span className="label">{row.label}</span>
                 <span className="value">{row.value}</span>
-                <span className="tag">{row.tag} ✎</span>
+                <span className="tag">{row.tag === UI.found[lang] ? `${row.tag} ` : ""}✎</span>
               </button>
             </li>
           ))}
         </ul>
       )}
 
+      {review && <PhotoPicker io={io} />}
+
       {!options.info && !options.paused && !options.pin && (
         <div className="mic-area">
           <Mic state={micState} lang={lang} onTap={phase === "listening" ? undefined : startMic} />
           {transcript && <p className="transcript">“{transcript}”</p>}
           {micError && <p className="mic-error">{micError}</p>}
-          <ul className="hints">
-            <li>{TEXT.hintRepeat[lang]}</li>
-            <li>{TEXT.hintCancel[lang]}</li>
-          </ul>
         </div>
       )}
 
       {!options.info && !options.paused && (options.pin || typing ? (
         <TypedInput key={id} options={options} label={options.pin ? TEXT.pin[lang] : TEXT.type[lang]}
-          onSubmit={(text) => answer({ type: "text", text, typed: true })} />
+          onType={setTyped} onSubmit={(text) => answer({ type: "text", text, typed: true })} />
       ) : (
         <button type="button" className="link" onClick={() => { markTyping(); setTypingFor(id); }}>{TEXT.type[lang]}</button>
       ))}

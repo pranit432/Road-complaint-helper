@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createSession } from "../lib/flow.js";
 import { MIC_ERRORS, PAGE } from "../lib/strings.js";
 import { cancelSpeech, canListen, canSpeak, listen, loadVoices, speak } from "../lib/speech.js";
+import { resizePhoto } from "./photo-resize.js";
+import { buildLetter } from "../lib/letter.js";
 import { clearDraft, loadDraft, saveDraft } from "../lib/storage.js";
 
 const LANGUAGE_KEY = "rch_lang";
@@ -33,6 +35,46 @@ function expect(result, ...allowed) {
   return result.data;
 }
 
+// Returns false when the browser blocks the new tab, for example after a spoken request.
+function openWhatsAppTab(letter) {
+  const tab = window.open(`https://wa.me/?text=${encodeURIComponent(letter)}`, "_blank");
+  if (!tab) return false;
+  tab.opener = null;
+  return true;
+}
+
+async function copyText(letter) {
+  try {
+    await navigator.clipboard.writeText(letter);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Sends a letter to WhatsApp. With a photo it uses the phone's share sheet, which can attach files;
+// otherwise (or where that is not supported) it opens the usual wa.me text link.
+async function shareToWhatsApp(letter, number, hasPhoto, notify) {
+  if (hasPhoto && number) {
+    try {
+      if (typeof navigator.canShare === "function" && navigator.share) {
+        const response = await fetch(`/api/complaints/${number}/photo`);
+        if (response.ok) {
+          const file = new File([await response.blob()], "photo.jpg", { type: "image/jpeg" });
+          if (navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], text: letter });
+            return true;
+          }
+        }
+      }
+    } catch (error) {
+      if (error?.name === "AbortError") return false; // the person closed the share sheet
+    }
+    notify("photoUnsupported");
+  }
+  return openWhatsAppTab(letter);
+}
+
 export function useVoiceIO() {
   const [lang, setLang] = useState("en");
   const [view, setView] = useState(null); // the current question, or null on the home screen
@@ -43,8 +85,14 @@ export function useVoiceIO() {
   const [message, setMessage] = useState("");
   const [toast, setToast] = useState(false);
   const [ai, setAi] = useState({ enabled: false, forced: false, last: null });
+  const [complaints, setComplaints] = useState({ state: "loading", list: [] }); // loading | ready | signed-out | error
+  const [photo, setPhoto] = useState({ preview: null, error: null }); // what the screen shows
+  const [notice, setNotice] = useState("");
+  const [screen, setScreen] = useState("home"); // home | complaints
   const [support, setSupport] = useState({ listen: true, hindiVoice: true });
 
+  const photoRef = useRef(null); // { base64 }. Memory only: never in localStorage and never in the draft.
+  const savedRef = useRef({ number: null, hasPhoto: false }); // the complaint just saved, for sharing its photo
   const aiRef = useRef(ai);
   const turnRef = useRef(null);
   const sessionRef = useRef(null);
@@ -77,6 +125,63 @@ export function useVoiceIO() {
     });
     return cancelSpeech;
   }, []);
+
+  const showNotice = useCallback((key) => {
+    setNotice(key);
+    setTimeout(() => setNotice(""), 6000);
+  }, []);
+
+  const removePhoto = useCallback(() => {
+    setPhoto((current) => {
+      if (current.preview) URL.revokeObjectURL(current.preview);
+      return { preview: null, error: null };
+    });
+    photoRef.current = null;
+  }, []);
+
+  const addPhoto = useCallback(async (file) => {
+    try {
+      const { base64, blob, thumbBase64 } = await resizePhoto(file);
+      setPhoto((current) => {
+        if (current.preview) URL.revokeObjectURL(current.preview);
+        return { preview: URL.createObjectURL(blob), error: null };
+      });
+      photoRef.current = { base64, thumbBase64 };
+    } catch (error) {
+      setPhoto((current) => ({ ...current, error: error.code ?? "photoNotImage" }));
+    }
+  }, []);
+
+  // The signed-in user's complaints, newest first. Used by the Home card and the My complaints screen.
+  const loadComplaints = useCallback(async () => {
+    let next;
+    try {
+      const result = await api("/api/complaints");
+      if (result.status === 401) next = { state: "signed-out", list: [] };
+      else if (result.status === 200) next = { state: "ready", list: result.data.complaints };
+      else next = { state: "error", list: [] };
+    } catch {
+      next = { state: "error", list: [] };
+    }
+    setComplaints(next);
+    return next;
+  }, []);
+
+  // On first load, and again whenever a task finishes (saved, deleted, back home).
+  useEffect(() => {
+    if (!busy) loadComplaints();
+  }, [busy, loadComplaints]);
+
+  // Share a saved complaint from the list. Returns the key of the line to show.
+  const shareComplaint = useCallback(async (row, how) => {
+    const letter = buildLetter(row, row.complaint_number);
+    if (how === "copy") return (await copyText(letter)) ? "copied" : "copyBlocked";
+    if (!(await shareToWhatsApp(letter, row.complaint_number, row.hasPhoto, showNotice))) return "waBlocked";
+    // Same as the report flow: opening WhatsApp marks the complaint "Opened in WhatsApp".
+    await api(`/api/complaints/${row.complaint_number}`, { method: "PATCH", body: { action: "opened" } }).catch(() => {});
+    loadComplaints();
+    return "waOpened";
+  }, [loadComplaints, showNotice]);
 
   const stopListening = () => {
     turnRef.current?.stopMic?.();
@@ -171,7 +276,11 @@ export function useVoiceIO() {
         rememberLanguage(code);
       },
       saveDraft,
-      clearDraft,
+      // The photo lives only as long as the draft does.
+      clearDraft: () => {
+        clearDraft();
+        removePhoto();
+      },
       onDraft: saveDraft,
       extract: async (input) => {
         const data = expect(await api("/api/extract", { method: "POST", body: { ...input, forceRules: aiRef.current.forced } }), 200);
@@ -194,7 +303,16 @@ export function useVoiceIO() {
       me: async () => expect(await api("/api/auth"), 200).user,
       auth: async (phone, pin) => (await api("/api/auth", { method: "POST", body: { phone, pin } })).data,
       save: async (draft) => {
-        const data = expect(await api("/api/complaints", { method: "POST", body: draft }), 201, 401, 429);
+        const attached = photoRef.current;
+        const result = await api("/api/complaints", { method: "POST", body: attached ? { ...draft, photo: attached.base64, photoThumb: attached.thumbBase64 } : draft });
+        // The server refused the photo: drop it and let the person retry without it. The draft is kept.
+        if (result.status === 400 && /^(photo|thumb)_/.test(String(result.data?.reason))) {
+          removePhoto();
+          showNotice("photoInvalid");
+          return { ok: false, reason: "photo" };
+        }
+        const data = expect(result, 201, 401, 429);
+        if (data.ok) savedRef.current = { number: data.number, hasPhoto: Boolean(attached) };
         return data;
       },
       list: async () => expect(await api("/api/complaints"), 200).complaints,
@@ -204,23 +322,10 @@ export function useVoiceIO() {
         return result.status === 404 ? null : expect(result, 200);
       },
       setStatus: async (number, action) => expect(await api(`/api/complaints/${number}`, { method: "PATCH", body: { action } }), 200),
-      // Returns false when the browser blocks the new tab, for example after a spoken request.
-      openWhatsApp: (letter) => {
-        const tab = window.open(`https://wa.me/?text=${encodeURIComponent(letter)}`, "_blank");
-        if (!tab) return false;
-        tab.opener = null;
-        return true;
-      },
-      copy: async (letter) => {
-        try {
-          await navigator.clipboard.writeText(letter);
-          return true;
-        } catch {
-          return false;
-        }
-      },
+      openWhatsApp: (letter) => shareToWhatsApp(letter, savedRef.current.number, savedRef.current.hasPhoto, showNotice),
+      copy: copyText,
     };
-  }, [startMic]);
+  }, [startMic, removePhoto, showNotice]);
 
   // Runs one task: "report", "status", "delete", or null to ask by voice first.
   const run = useCallback(
@@ -235,7 +340,11 @@ export function useVoiceIO() {
       try {
         const task = intent ?? (await session.homeIntent());
         if (task === "report") await session.report(loadDraft());
-        else if (task === "status") await session.status();
+        else if (task === "status") {
+          const stayed = await session.status();
+          // After reading out the latest complaint, show them all, unless Home was tapped.
+          if (stayed && (await loadComplaints()).state === "ready") setScreen("complaints");
+        }
         else if (task === "delete") await session.remove();
       } catch (error) {
         if (error?.constructor?.name !== "Cancelled") console.error(error);
@@ -249,7 +358,7 @@ export function useVoiceIO() {
         setMicError("");
       }
     },
-    [buildIO],
+    [buildIO, loadComplaints],
   );
 
   // The on-screen language switch. A question being asked is repeated in the new language.
@@ -277,7 +386,7 @@ export function useVoiceIO() {
     stopForTyping();
   }, [stopForTyping]);
 
-  const toastText = toast ? PAGE.toastFallback[lang] : "";
+  const toastText = toast ? PAGE.toastFallback[lang] : notice ? PAGE[notice][lang] : "";
 
-  return { lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, leave, startMic, markTyping };
+  return { photo, addPhoto, removePhoto, complaints, loadComplaints, shareComplaint, screen, setScreen, lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, leave, startMic, markTyping };
 }
