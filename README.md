@@ -49,7 +49,7 @@ road-complaint-helper/
 │       ├── complaints/       Save, list and delete (hide) the signed-in user's complaints
 │       │   └── [number]/     Look up one complaint by number; update its status
 │       ├── config/           Tells the browser whether an AI key is set
-│       └── extract/          Pulls details out of a description (Gemini, with built-in rules as backup)
+│       └── extract/          Pulls details out of a description (any compatible AI model, with built-in rules as backup)
 ├── components/               Browser-side UI (presentation) and the speech/data glue
 │   ├── Mic.js                Mic control. Takes `state`: idle | speaking | listening | processing | error
 │   ├── VoiceTurn.js          One question on screen: prompt, mic, transcript, typed input, choices, review, saved letter
@@ -61,7 +61,7 @@ road-complaint-helper/
 │   ├── parse.js              Turns speech or typed text into answers: yes/no, commands, phone, language
 │   ├── issues.js             Issue types, keywords and the fixed safety warnings
 │   ├── extract-local.js      Built-in rule-based extraction of duration, landmark, place and city
-│   ├── gemini.js             Optional AI extraction. It only fills fields
+│   ├── ai-extract.js         Optional AI extraction. It only fills fields
 │   ├── letter.js             The complaint letter template
 │   ├── complaints.js         Saving, listing and status rules
 │   ├── auth.js               Phone + PIN accounts, hashing, lockouts, session tokens
@@ -90,14 +90,15 @@ All are optional. See `.env.example`.
 
 | Variable | Purpose |
 |---|---|
-| `GEMINI_API_KEY` | Turns on AI extraction. Never commit it. |
-| `GEMINI_MODEL` | Model name. Default: `gemini-flash-latest`. |
+| `AI_API_KEY` | Turns on AI extraction. Never commit it. |
+| `AI_BASE_URL` | Any OpenAI-style chat completions API. Default: Gemini, `https://generativelanguage.googleapis.com/v1beta/openai`. Groq: `https://api.groq.com/openai/v1`. |
+| `AI_MODEL` | Default: `gemini-3.5-flash-lite`. For Groq: `openai/gpt-oss-20b`. |
 | `DB_PATH` | SQLite file. Docker default: `/app/data/app.db`. |
 
 ## How it works
 
 - **Speech:** the browser's Web Speech API listens and speaks. The microphone opens only after the app finishes speaking.
-- **Details:** built-in rules find clear durations, landmarks, places and known cities. They leave a field empty rather than guess. With a key, Gemini fills fields first and rules fill the gaps. If Gemini fails, times out (8 seconds) or is rate limited, rules are used.
+- **Details:** built-in rules find clear durations, landmarks, places and known cities. They leave a field empty rather than guess. With a key, the configured model's values are used first. Switching models needs only new `AI_` settings. Services differ in what they accept, so check each one and rules fill the gaps. A location or duration from the model is kept only if it matches words the user said. To try a key, put it in `.env` and run `npm run check-ai`. If the service fails, times out (8 seconds) or is rate limited, rules are used.
 - **Review:** nothing is saved to the database before a clear "yes". Every field can be corrected.
 - **Safety:** warnings come from a fixed list in `lib/issues.js`, never from a model.
 - **Storage:** SQLite on a Docker volume.
@@ -133,7 +134,7 @@ Every question also has a typed or tapped backup.
 |---|---|---|
 | Browser speech recognition | Voice input | May send audio online (Chrome uses its vendor's service), needs internet, works best in Chrome |
 | Browser speech output | Spoken questions | Some devices have no Hindi voice; text stays on screen |
-| Gemini API (optional) | Pulling details from the description | Descriptions go to Google; quotas, cost and availability can change |
+| An AI API (optional): Gemini by default, Groq or another compatible one by settings | Pulling details from the description | Descriptions go to that service. On Gemini's free tier Google may use them to improve its products, and people may review them. Quotas, cost, terms, models and availability can change |
 | WhatsApp links | Sharing | The user must press Send; the app cannot confirm delivery |
 | Google Maps link (optional) | Sharing a location, only if allowed | The link reveals the location to whoever receives it |
 
@@ -141,5 +142,5 @@ Every question also has a typed or tapped backup.
 
 1. Connect the GitHub repository and deploy from the Dockerfile.
 2. Add a volume mounted at `/app/data`.
-3. Set `GEMINI_API_KEY` in Railway variables only.
-4. Generate a domain, and set a usage limit for the key in your Google account.
+3. Set `AI_API_KEY` (and `AI_BASE_URL`, `AI_MODEL` if not using Gemini) in Railway variables only.
+4. Generate a domain, and check the key's usage limits and billing.

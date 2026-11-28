@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { openDb } from "../lib/db.js";
 import { authenticate, createSessionToken, endSession, userForToken } from "../lib/auth.js";
 import * as c from "../lib/complaints.js";
-import { extract, parseModelJson } from "../lib/gemini.js";
+import { extract, parseModelJson } from "../lib/ai-extract.js";
 import { resetLimits } from "../lib/ratelimit.js";
 
 const sample = {
@@ -87,14 +87,14 @@ test("lookup shows only type, status and date; status moves in order, owner only
   assert.match(c.updateStatus(db, a, number, "opened").status, /^Sent by you on /);
 });
 
-const input = { text: "Pune mein MG Road par do din se gaddha", language: "hi", issueType: "pothole" };
-const reply = (text, ok = true) => async () => ({ ok, status: ok ? 200 : 400, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) });
+const input = { text: "Pune mein MG Road ka kona, do din se gaddha", language: "hi", issueType: "pothole" };
+const reply = (text, ok = true) => async () => ({ ok, status: ok ? 200 : 400, json: async () => ({ choices: [{ message: { content: text } }] }) });
 const good = JSON.stringify({ problem: "gaddha", city: "", place: "MG Road ka kona", landmark: null, duration: null });
 
 test("extraction: no key, success with gaps filled, and every failure falls back", async () => {
   assert.equal((await extract(input, {})).mode, "rules");
 
-  const ai = await extract(input, { apiKey: "k", fetchImpl: reply(good) });
+  const ai = await extract(input, { env: { AI_API_KEY: "k" }, fetchImpl: reply(good) });
   assert.equal(ai.mode, "ai");
   assert.equal(ai.fields.place, "MG Road ka kona", "model value is not overwritten");
   assert.equal(ai.fields.city, "Pune", "empty string counts as missing");
@@ -107,18 +107,19 @@ test("extraction: no key, success with gaps filled, and every failure falls back
   ];
   const keepAlive = setTimeout(() => {}, 2000);
   for (const fetchImpl of failures) {
-    const result = await extract(input, { apiKey: "k", fetchImpl, timeoutMs: 50 });
+    const result = await extract(input, { env: { AI_API_KEY: "k" }, fetchImpl, timeoutMs: 50 });
     assert.equal(result.mode, "rules-fallback");
     assert.equal(result.fields.city, "Pune");
   }
   clearTimeout(keepAlive);
-  assert.equal((await extract(input, { apiKey: "k", withinLimit: () => false })).mode, "rules-fallback");
+  assert.equal((await extract(input, { env: { AI_API_KEY: "k" }, withinLimit: () => false })).mode, "rules-fallback");
 });
 
 test("model output with extra fields is rejected, and the key is sent as a header", async () => {
   assert.throws(() => parseModelJson(JSON.stringify({ ...JSON.parse(good), warning: "x" })));
   let seen;
-  await extract(input, { apiKey: "secret-value", fetchImpl: async (url, options) => { seen = { url, options }; return reply(good)(); } });
+  await extract(input, { env: { AI_API_KEY: "secret-value" }, fetchImpl: async (url, options) => { seen = { url, options }; return reply(good)(); } });
   assert.doesNotMatch(seen.url, /secret-value/);
-  assert.equal(seen.options.headers["x-goog-api-key"], "secret-value");
+  assert.equal(seen.options.headers.authorization, "Bearer secret-value");
+  assert.doesNotMatch(seen.options.body, /secret-value/);
 });

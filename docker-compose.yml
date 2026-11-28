@@ -4,8 +4,9 @@ services:
     ports: ["8080:3000"]
     environment:
       DB_PATH: ${DB_PATH:-/app/data/app.db}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
     volumes: ["complaints:/app/data"]
 volumes:
   complaints:

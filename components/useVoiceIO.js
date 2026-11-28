@@ -49,6 +49,7 @@ export function useVoiceIO() {
   const turnRef = useRef(null);
   const sessionRef = useRef(null);
   const busyRef = useRef(false);
+  const leaveRef = useRef(null); // set while a spoken message can be left with Home
   const langRef = useRef(lang);
   aiRef.current = ai;
   langRef.current = lang;
@@ -146,12 +147,24 @@ export function useVoiceIO() {
         return aiRef.current.enabled && !aiRef.current.forced;
       },
       turn,
-      pause: (text, language) => turn(text, { lang: language, paused: true }),
-      say: async (text, language) => {
-        setMessage(text);
-        setView({ prompt: text, options: { lang: language, info: true }, id: Math.random() });
-        await speak(text, language);
-      },
+      pause: (text, language, extra) => turn(text, { ...extra, lang: language, paused: true }),
+      // Resolves when the message has been spoken, or at once if Home is tapped.
+      say: (text, language, extra) =>
+        new Promise((resolve) => {
+          setMessage(text);
+          setView({ prompt: text, options: { ...extra, lang: language, info: true }, id: Math.random() });
+          const leave = () => {
+            leaveRef.current = null;
+            cancelSpeech();
+            setMessage("");
+            resolve({ type: "home" });
+          };
+          leaveRef.current = leave;
+          speak(text, language).then(() => {
+            if (leaveRef.current === leave) leaveRef.current = null;
+            resolve();
+          });
+        }),
       onLanguage: (code) => {
         langRef.current = code;
         setLang(code);
@@ -253,6 +266,12 @@ export function useVoiceIO() {
     [answer],
   );
 
+  // The Home button on screens where leaving needs no confirmation.
+  const leave = useCallback(() => {
+    if (leaveRef.current) leaveRef.current();
+    else answer({ type: "home" });
+  }, [answer]);
+
   const markTyping = useCallback(() => {
     if (turnRef.current) turnRef.current.typing = true;
     stopForTyping();
@@ -260,5 +279,5 @@ export function useVoiceIO() {
 
   const toastText = toast ? PAGE.toastFallback[lang] : "";
 
-  return { lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, startMic, markTyping };
+  return { lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, leave, startMic, markTyping };
 }

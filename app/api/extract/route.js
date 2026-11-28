@@ -1,4 +1,4 @@
-import { extract } from "../../../lib/gemini.js";
+import { extract } from "../../../lib/ai-extract.js";
 import { json, readJson } from "../../../lib/http.js";
 import { ISSUE_KEYS } from "../../../lib/issues.js";
 import { allow, clientIp } from "../../../lib/ratelimit.js";
@@ -19,8 +19,7 @@ export async function POST(request) {
   const result = await extract(
     { text, language: body.language, issueType: body.issueType },
     {
-      apiKey: forceRules ? "" : process.env.GEMINI_API_KEY,
-      model: process.env.GEMINI_MODEL,
+      env: forceRules ? {} : process.env,
       withinLimit: () => allow(`ai:${clientIp(request)}`, 10, MINUTE) && allow("ai:all", 60, MINUTE),
     },
   );
