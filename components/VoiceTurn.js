@@ -12,6 +12,7 @@ const TEXT = {
   type: { en: "Type instead", hi: "टाइप करें" },
   send: { en: "OK", hi: "ठीक" },
   back: { en: "Back", hi: "पीछे" },
+  home: { en: "Home", hi: "होम" },
   cancel: { en: "Cancel", hi: "रद्द करें" },
   retry: { en: "Try again", hi: "फिर कोशिश करें" },
   pin: { en: "4-digit PIN", hi: "4 अंकों का पिन" },
@@ -69,6 +70,13 @@ export default function VoiceTurn({ io }) {
 
   return (
     <section className="turn">
+      {!options.info && !options.paused && (
+        // Leaving a report asks "are you sure?" first, exactly like Cancel, so nothing is lost by a stray tap.
+        <button type="button" className="home-btn" onClick={() => answer({ type: "cancel" })}>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8 M5 10v10h5v-6h4v6h5V10" /></svg>
+          {TEXT.home[lang]}
+        </button>
+      )}
       {options.warning && <p className="warning-flag" aria-hidden="true">⚠️</p>}
       <h2 className="prompt" aria-live="polite">{options.heading || prompt}</h2>
 
