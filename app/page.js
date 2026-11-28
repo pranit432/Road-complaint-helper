@@ -1,5 +1,7 @@
 "use client";
 
+import ComplaintsScreen from "../components/ComplaintsScreen.js";
+import LatestCard from "../components/LatestCard.js";
 import Mic from "../components/Mic.js";
 import SettingsSheet from "../components/SettingsSheet.js";
 import VoiceTurn from "../components/VoiceTurn.js";
@@ -27,6 +29,8 @@ export default function Home() {
   const io = useVoiceIO();
   const [colour, chip] = modeChip(io.ai);
   const text = (key) => PAGE[key][io.lang];
+  // "My complaints" opens the list when signed in. Signed out, it still offers the look-up by number.
+  const onAction = (intent) => (intent === "status" && io.complaints.state === "ready" ? io.setScreen("complaints") : io.run(intent));
 
   return (
     <main lang={io.lang}>
@@ -48,9 +52,11 @@ export default function Home() {
       {io.lang === "hi" && !io.support.hindiVoice && <p className="banner">{text("noHindiVoice")}</p>}
 
       {io.busy && io.view ? (
-        <VoiceTurn io={io} />
+        <VoiceTurn key={io.view.id} io={io} />
       ) : io.busy ? (
         <div className="home-spacer"><Mic state="processing" lang={io.lang} /></div>
+      ) : io.screen === "complaints" ? (
+        <ComplaintsScreen io={io} />
       ) : (
         <section className="home">
           <div className="hero">
@@ -60,12 +66,13 @@ export default function Home() {
           {io.message && <p className="last-message">{io.message}</p>}
           <div className="home-actions">
             {ACTIONS.map(({ intent, key, icon }) => (
-              <button type="button" className="action" key={intent} onClick={() => io.run(intent)}>
+              <button type="button" className="action" key={intent} onClick={() => onAction(intent)}>
                 <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={icon} /></svg>
                 <span>{text(key)}</span>
               </button>
             ))}
           </div>
+          <LatestCard io={io} />
           <div className="home-spacer" />
           <Mic state="idle" lang={io.lang} onTap={() => io.run(null)} />
         </section>

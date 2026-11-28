@@ -45,3 +45,13 @@ test("Hindi strings contain no Latin letters except placeholders, WhatsApp and c
     assert.ok(!LATIN.test(withoutAllowed(line.hi)), `${name}.hi has Latin letters: ${line.hi}`);
   }
 });
+
+test("the My complaints strings exist in both languages", () => {
+  const keys = ["check", "latestTitle", "seeAll", "noComplaintsYet", "loadFailed", "loading", "details"];
+  for (const key of keys) {
+    assert.ok(strings.PAGE[key]?.en?.trim(), `PAGE.${key}.en is missing`);
+    assert.ok(strings.PAGE[key]?.hi?.trim(), `PAGE.${key}.hi is missing`);
+  }
+  assert.equal(strings.PAGE.check.en, "My complaints");
+  assert.equal(strings.PAGE.check.hi, "मेरी शिकायतें");
+});

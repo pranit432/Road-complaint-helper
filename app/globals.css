@@ -164,6 +164,40 @@ footer { margin-top: 8px; color: var(--muted); font-size: var(--fs-small); text-
 /* Home button on question screens */
 .home-btn { display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; min-height: 48px; border-color: var(--line); }
 
-/* Voice hints under the mic */
-.hints { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.hints li { padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius); font-size: var(--fs-small); color: var(--muted); }
+/* Help button, voice commands list and the one example line */
+.turn-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.turn-top .gear { font-size: var(--fs-lead); font-weight: 700; }
+.help-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.help-list li { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+.example { margin: 0; color: var(--muted); font-size: var(--fs-small); }
+
+/* My complaints screen and Home card */
+.screen-title { margin: 0; font-size: var(--fs-title); line-height: 1.3; }
+.muted { color: var(--muted); }
+.pill { display: inline-block; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: var(--fs-small); line-height: 1.4; }
+.complaint-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.complaint, .latest { border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.complaint-head { display: flex; flex-direction: column; gap: 4px; width: 100%; min-height: 56px; padding: 16px; border: 0; border-radius: 16px; background: transparent; text-align: left; font-weight: 400; }
+.complaint-number { font-size: var(--fs-lead); font-weight: 700; letter-spacing: 0.04em; }
+.complaint-line { overflow-wrap: anywhere; }
+.complaint-meta, .latest-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--muted); font-size: var(--fs-small); }
+.complaint-more { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--fs-small); }
+.chevron { transition: transform 0.2s ease; }
+.chevron.open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .chevron { transition: none; } }
+.complaint-body { display: flex; flex-direction: column; gap: 16px; padding: 0 16px 16px; border-top: 1px solid var(--line); }
+.complaint-body dl { display: flex; flex-direction: column; gap: 12px; margin: 16px 0 0; }
+.complaint-body dt { color: var(--muted); font-size: var(--fs-small); }
+.complaint-body dd { margin: 0; overflow-wrap: anywhere; }
+.complaint-body a { color: var(--accent); }
+.complaint-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 12px; }
+.complaint-note { margin: 0; color: var(--muted); font-size: var(--fs-small); }
+.empty { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.empty p { margin: 0; }
+.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.latest { display: flex; flex-direction: column; gap: 4px; padding: 16px; }
+.latest p { margin: 0; }
+.latest-title { color: var(--muted); font-size: var(--fs-small); }
+.latest-number { font-size: var(--fs-title); font-weight: 700; letter-spacing: 0.08em; line-height: 1.2; }
+.latest-line { overflow-wrap: anywhere; }
+.see-all { align-self: flex-start; margin-top: 8px; border-color: var(--accent); color: var(--accent); }
