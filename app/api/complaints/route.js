@@ -2,6 +2,7 @@ import { listComplaints, saveComplaint, softDeleteAll, validateComplaint } from 
 import { getDb } from "../../../lib/db.js";
 import { validatePhoto, validateThumb } from "../../../lib/photo.js";
 import { currentUser, json, readJson } from "../../../lib/http.js";
+import { allow, clientIp } from "../../../lib/ratelimit.js";
 
 export const dynamic = "force-dynamic";
 
@@ -31,8 +32,16 @@ export async function POST(request) {
   } else if (body.photoThumb !== undefined && body.photoThumb !== null) {
     return json({ ok: false, reason: "photo_empty" }, 400);
   }
+  // Slows down making fake hotspots with several accounts. It cannot stop it: accounts are not verified.
+  const day = 24 * 60 * 60 * 1000;
+  let mapSkipped = false;
+  if (data.map_lat !== null && !(allow(`mapadd:${clientIp(request)}`, 5, day) && allow("mapadd:all", 200, day))) {
+    data.map_lat = null;
+    data.map_lng = null;
+    mapSkipped = true;
+  }
   const number = saveComplaint(getDb(), user.id, data, photo, thumb);
-  return number ? json({ ok: true, number }, 201) : json({ ok: false, reason: "limit" }, 429);
+  return number ? json({ ok: true, number, mapSkipped }, 201) : json({ ok: false, reason: "limit" }, 429);
 }
 
 export async function DELETE() {

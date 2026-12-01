@@ -4,6 +4,7 @@
 
 import { useEffect, useState } from "react";
 import HelpSheet from "./HelpSheet.js";
+import MapOptIn from "./MapOptIn.js";
 import Mic from "./Mic.js";
 import PhotoAsk from "./PhotoAsk.js";
 import PhotoPicker from "./PhotoPicker.js";
@@ -110,6 +111,7 @@ export default function VoiceTurn({ io }) {
       )}
 
       {review && <PhotoPicker io={io} />}
+      {review && <MapOptIn io={io} />}
 
       {!options.info && !options.paused && !options.pin && (
         <div className="mic-area">

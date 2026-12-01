@@ -7,10 +7,12 @@ import { createSession } from "../lib/flow.js";
 import { MIC_ERRORS, PAGE } from "../lib/strings.js";
 import { cancelSpeech, canListen, canSpeak, listen, loadVoices, speak } from "../lib/speech.js";
 import { resizePhoto } from "./photo-resize.js";
+import { mapPoint } from "../lib/map.js";
 import { buildLetter } from "../lib/letter.js";
 import { clearDraft, loadDraft, saveDraft } from "../lib/storage.js";
 
 const LANGUAGE_KEY = "rch_lang";
+const MAX_MAP_ERROR_M = 1000;
 
 function rememberLanguage(code) {
   try {
@@ -88,9 +90,12 @@ export function useVoiceIO() {
   const [complaints, setComplaints] = useState({ state: "loading", list: [] }); // loading | ready | signed-out | error
   const [photo, setPhoto] = useState({ preview: null, error: null }); // what the screen shows
   const [notice, setNotice] = useState("");
-  const [screen, setScreen] = useState("home"); // home | complaints
+  const [screen, setScreen] = useState("home"); // home | complaints | map
+  const [mapChoice, setMapChoice] = useState("off"); // off | finding | added | failed
   const [support, setSupport] = useState({ listen: true, hindiVoice: true });
 
+  const mapRef = useRef(null); // rounded { lat, lng }, only after the person chose the public map
+  const mapRequest = useRef(0); // lets a late location answer be ignored after removing or cancelling
   const photoRef = useRef(null); // { base64 }. Memory only: never in localStorage and never in the draft.
   const savedRef = useRef({ number: null, hasPhoto: false }); // the complaint just saved, for sharing its photo
   const aiRef = useRef(ai);
@@ -137,6 +142,31 @@ export function useVoiceIO() {
       return { preview: null, error: null };
     });
     photoRef.current = null;
+  }, []);
+
+  const removeFromMap = useCallback(() => {
+    mapRequest.current += 1;
+    mapRef.current = null;
+    setMapChoice("off");
+  }, []);
+
+  const addToMap = useCallback(() => {
+    if (!navigator.geolocation) return setMapChoice("failed");
+    const request = ++mapRequest.current;
+    setMapChoice("finding");
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        if (request !== mapRequest.current) return;
+        // A position that could be kilometres off would put the problem in the wrong place.
+        const point = coords.accuracy <= MAX_MAP_ERROR_M ? mapPoint({ lat: coords.latitude, lng: coords.longitude }) : null;
+        mapRef.current = point;
+        setMapChoice(point ? "added" : "failed");
+      },
+      () => {
+        if (request === mapRequest.current) setMapChoice("failed");
+      },
+      { enableHighAccuracy: true, timeout: 15000 },
+    );
   }, []);
 
   const addPhoto = useCallback(async (file) => {
@@ -282,6 +312,7 @@ export function useVoiceIO() {
       clearDraft: () => {
         clearDraft();
         removePhoto();
+        removeFromMap();
       },
       onDraft: saveDraft,
       extract: async (input) => {
@@ -314,7 +345,8 @@ export function useVoiceIO() {
       auth: async (phone, pin) => (await api("/api/auth", { method: "POST", body: { phone, pin } })).data,
       save: async (draft) => {
         const attached = photoRef.current;
-        const result = await api("/api/complaints", { method: "POST", body: attached ? { ...draft, photo: attached.base64, photoThumb: attached.thumbBase64 } : draft });
+        const report = { ...draft, map: mapRef.current };
+        const result = await api("/api/complaints", { method: "POST", body: attached ? { ...report, photo: attached.base64, photoThumb: attached.thumbBase64 } : report });
         // The server refused the photo: drop it and let the person retry without it. The draft is kept.
         if (result.status === 400 && /^(photo|thumb)_/.test(String(result.data?.reason))) {
           removePhoto();
@@ -322,6 +354,7 @@ export function useVoiceIO() {
           return { ok: false, reason: "photo" };
         }
         const data = expect(result, 201, 401, 429);
+        if (data.mapSkipped) showNotice("mapSkipped");
         if (data.ok) savedRef.current = { number: data.number, hasPhoto: Boolean(attached) };
         return data;
       },
@@ -335,7 +368,7 @@ export function useVoiceIO() {
       openWhatsApp: (letter) => shareToWhatsApp(letter, savedRef.current.number, savedRef.current.hasPhoto, showNotice),
       copy: copyText,
     };
-  }, [startMic, removePhoto, showNotice]);
+  }, [startMic, removePhoto, removeFromMap, showNotice]);
 
   // Runs one task: "report", "status", "delete", or null to ask by voice first.
   const run = useCallback(
@@ -356,6 +389,7 @@ export function useVoiceIO() {
           if (stayed && (await loadComplaints()).state === "ready") setScreen("complaints");
         }
         else if (task === "delete") await session.remove();
+        else if (task === "map") setScreen("map");
       } catch (error) {
         if (error?.constructor?.name !== "Cancelled") console.error(error);
       } finally {
@@ -398,5 +432,5 @@ export function useVoiceIO() {
 
   const toastText = toast ? PAGE.toastFallback[lang] : notice ? PAGE[notice][lang] : "";
 
-  return { photo, addPhoto, removePhoto, complaints, loadComplaints, shareComplaint, screen, setScreen, lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, leave, startMic, markTyping };
+  return { mapChoice, addToMap, removeFromMap, photo, addPhoto, removePhoto, complaints, loadComplaints, shareComplaint, screen, setScreen, lang, chooseLanguage, toastText, view, busy, phase, transcript, micError, message, ai, support, run, answer, leave, startMic, markTyping };
 }

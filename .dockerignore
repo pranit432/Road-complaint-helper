@@ -7,3 +7,7 @@ data
 *.db
 *.db-shm
 *.db-wal
+# Session cookies, logs and OS clutter must never be committed
+cookies.txt
+*.log
+.DS_Store

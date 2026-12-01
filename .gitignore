@@ -8,3 +8,7 @@ data/
 *.db-shm
 *.db-wal
 next-env.d.ts
+# Session cookies, logs and OS clutter must never be committed
+cookies.txt
+*.log
+.DS_Store

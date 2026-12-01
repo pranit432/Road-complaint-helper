@@ -3,6 +3,7 @@
 import ComplaintsScreen from "../components/ComplaintsScreen.js";
 import LatestCard from "../components/LatestCard.js";
 import Mic from "../components/Mic.js";
+import ProblemMap from "../components/ProblemMap.js";
 import SettingsSheet from "../components/SettingsSheet.js";
 import VoiceTurn from "../components/VoiceTurn.js";
 import { useVoiceIO } from "../components/useVoiceIO.js";
@@ -12,6 +13,7 @@ import { PAGE } from "../lib/strings.js";
 const ACTIONS = [
   { intent: "report", key: "report", icon: "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 8v8 M8 12h8" },
   { intent: "status", key: "check", icon: "M9 3h6v3H9z M7 4.5H5V21h14V4.5h-2 M9 13l2 2 4-4" },
+  { intent: "map", key: "map", icon: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14 M15 6v14" },
   { intent: "delete", key: "remove", icon: "M4 7h16 M9 7V4h6v3 M6 7l1 13h10l1-13 M10 11v5 M14 11v5" },
 ];
 
@@ -30,7 +32,11 @@ export default function Home() {
   const [colour, chip] = modeChip(io.ai);
   const text = (key) => PAGE[key][io.lang];
   // "My complaints" opens the list when signed in. Signed out, it still offers the look-up by number.
-  const onAction = (intent) => (intent === "status" && io.complaints.state === "ready" ? io.setScreen("complaints") : io.run(intent));
+  const onAction = (intent) => {
+    if (intent === "map") io.setScreen("map");
+    else if (intent === "status" && io.complaints.state === "ready") io.setScreen("complaints");
+    else io.run(intent);
+  };
 
   return (
     <main lang={io.lang}>
@@ -57,6 +63,8 @@ export default function Home() {
         <div className="home-spacer"><Mic state="processing" lang={io.lang} /></div>
       ) : io.screen === "complaints" ? (
         <ComplaintsScreen io={io} />
+      ) : io.screen === "map" ? (
+        <ProblemMap io={io} />
       ) : (
         <section className="home">
           <div className="hero">

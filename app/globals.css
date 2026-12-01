@@ -215,3 +215,21 @@ footer { margin-top: 8px; color: var(--muted); font-size: var(--fs-small); text-
 .complaint-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
 .latest-row { display: flex; align-items: flex-start; gap: 16px; }
 .latest-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
+
+/* Problem map */
+.map-screen { display: flex; flex-direction: column; gap: 12px; }
+.map-screen > button { align-self: flex-start; }
+.map-about, .map-summary, .map-heading, .map-added { margin: 0; }
+.map-summary { font-size: var(--fs-lead); font-weight: 600; }
+.map-heading { font-size: var(--fs-lead); }
+.tilemap { position: relative; flex-shrink: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: #e8e4df; touch-action: none; cursor: grab; user-select: none; }
+.tilemap > img { position: absolute; max-width: none; pointer-events: none; }
+.tilemap .marker { position: absolute; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-height: 0; padding: 0; transform: translate(-50%, -50%); border: 3px solid #fff; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 700; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); }
+.tilemap .marker.active { z-index: 1; width: 52px; height: 52px; background: var(--ink); }
+.map-zoom { position: absolute; top: 8px; right: 8px; z-index: 2; display: flex; flex-direction: column; gap: 4px; }
+.map-zoom button { width: 44px; min-height: 44px; padding: 0; border-color: var(--line); font-size: 22px; }
+.map-credit { position: absolute; right: 0; bottom: 0; z-index: 2; padding: 2px 6px; background: rgba(255, 255, 255, 0.85); color: var(--ink); font-size: 12px; }
+.map-area { display: flex; align-items: center; gap: 12px; width: 100%; border-color: var(--line); text-align: left; }
+.map-area[aria-pressed="true"] { border-color: var(--accent); }
+.map-area > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.map-count { flex-shrink: 0; min-width: 2.5rem; color: var(--accent); font-size: var(--fs-title); text-align: center; }

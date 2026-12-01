@@ -12,7 +12,7 @@ export async function POST(request) {
   if (!text || text.length > 1000 || !["hi", "en"].includes(body.language) || !ISSUE_KEYS.includes(body.issueType)) {
     return json({ error: "invalid" }, 400);
   }
-  if (!allow(`extract:${clientIp(request)}`, 60, MINUTE)) return json({ error: "rate" }, 429);
+  if (!allow(`extract:${clientIp(request)}`, 60, MINUTE) || !allow("extract:all", 600, MINUTE)) return json({ error: "rate" }, 429);
 
   // ?mode=rules on the page forces built-in extraction.
   const forceRules = body.forceRules === true;
