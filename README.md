@@ -103,6 +103,10 @@ All are optional. See `.env.example`.
 - **Safety:** warnings come from a fixed list in `lib/issues.js`, never from a model.
 - **Storage:** SQLite on a Docker volume.
 
+## Show and speak
+
+With AI on, the first question offers **Show a photo**. The model may only answer with a problem type from the app's own list, or "unsure". You confirm it by voice, then say where it is and since when. The photo is resized in the browser, which removes location data, and is sent to the AI service only if you choose one this way. It needs a model that accepts images; with other models, or without a key, you choose the type yourself. A tap is needed to open the camera.
+
 ## Using your voice
 
 After the first tap, the report questions can be answered by voice. Touch may still be needed for:

@@ -147,8 +147,10 @@ export function useVoiceIO() {
         return { preview: URL.createObjectURL(blob), error: null };
       });
       photoRef.current = { base64, thumbBase64 };
+      return true;
     } catch (error) {
       setPhoto((current) => ({ ...current, error: error.code ?? "photoNotImage" }));
+      return false;
     }
   }, []);
 
@@ -300,6 +302,14 @@ export function useVoiceIO() {
             { timeout: 10000 },
           );
         }),
+      // Show and speak: only a problem type comes back, or null when the AI cannot tell.
+      suggestType: async () => {
+        const attached = photoRef.current;
+        if (!attached) return null;
+        const language = langRef.current;
+        setView({ prompt: PAGE.photoLooking[language], options: { lang: language, info: true }, id: Math.random() });
+        return expect(await api("/api/photo-type", { method: "POST", body: { image: attached.base64 } }), 200).type;
+      },
       me: async () => expect(await api("/api/auth"), 200).user,
       auth: async (phone, pin) => (await api("/api/auth", { method: "POST", body: { phone, pin } })).data,
       save: async (draft) => {

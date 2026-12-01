@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import HelpSheet from "./HelpSheet.js";
 import Mic from "./Mic.js";
+import PhotoAsk from "./PhotoAsk.js";
 import PhotoPicker from "./PhotoPicker.js";
 import { TURN as TEXT, UI } from "../lib/strings.js";
 
@@ -128,6 +129,8 @@ export default function VoiceTurn({ io }) {
       {options.paused && (
         <button type="button" className="tap" onClick={() => answer({ type: "retry" })}>{TEXT.retry[lang]}</button>
       )}
+
+      {options.photoAsk && <PhotoAsk io={io} lang={lang} />}
 
       {options.grid && (
         <div className="grid">
