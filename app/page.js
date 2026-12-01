@@ -41,8 +41,7 @@ export default function Home() {
   return (
     <main lang={io.lang}>
       <div className="top">
-        <p className={`chip ${colour}`}><span aria-hidden="true" />{text(chip)}</p>
-        <div className="top-end">
+        <div className="top-end" style={{ marginLeft: "auto" }}>
         {!io.busy && <SettingsSheet lang={io.lang} />}
         <div className="languages" role="group" aria-label={text("languageLabel")}>
           {LANGUAGES.map(([code, name]) => (
